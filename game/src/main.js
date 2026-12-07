@@ -367,7 +367,7 @@ function step(dt) {
       }
     }
     updateBall(ball, dt, onGoal);
-    for (const p of players) updatePlayerVisual(p, false);
+    for (const p of players) updatePlayerVisual(p, false, dt);
     return;
   }
 
@@ -464,7 +464,7 @@ function step(dt) {
   const ballSpeed = Math.hypot(ball.vx, ball.vz);
   if (ballSpeed > 12) vfx.pushTrail(ball.x, ball.y, ball.z);
 
-  for (const p of players) updatePlayerVisual(p, p === me);
+  for (const p of players) updatePlayerVisual(p, p === me, dt);
   updateHud(hud, s);
   drawMinimap(hud, players, ball);
   if (s.rain) world.rain.update(dt);

@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/best-soccer-game-20261207-1600/saifulsidik801-ship-it/neon-strikers-night-cup/rank.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 [![reward](https://make.fun/badge/best-soccer-game-20261207-1600/saifulsidik801-ship-it/neon-strikers-night-cup/reward.svg)](https://make.fun/bounty/best-soccer-game-20261207-1600?utm_source=github&utm_medium=readme&utm_campaign=best-soccer-game-20261207-1600)
 
-A 5v5 night-cup soccer game in the browser. Two named squads — MERAH FC
+A 11v11 night-cup soccer game in the browser. Two named squads — MERAH FC
 (Raka 9, Bimo 7, Sakti 8, Dedi 4, Agus 1) vs BIRU UTD (Fajar 10, Rian 11,
 Yoga 6, Eko 5, Budi 1) — play two 90-second halves under floodlights in
 light rain. Passing, pressing, shooting and stamina decide it; the crowd

@@ -2,7 +2,7 @@
 // Perception (ball, carrier, goal, stamina) -> one intent -> motion. Attacks
 // are telegraphed: a carrier winds up before a shot, a presser commits and
 // cannot instantly turn, so the player can read and answer every archetype.
-import { PITCH, TEAMS } from './config.js';
+import { PITCH, TEAMS, FORMATION } from './config.js';
 import { moveToward } from './players.js';
 
 const STATES = ['chase', 'contain', 'support', 'press', 'shoot', 'dribble', 'recover', 'line', 'rush'];
@@ -69,10 +69,14 @@ export function updateAi(p, ctx, dt) {
     moveToward(p, tx, tz, dt, false);
   } else {
     setState(p, 'support');
-    // Drift to open space ahead of the ball, toward our attack.
-    const dir = Math.sign(gx - ball.x) || 1;
-    const tx = ball.x + dir * 12 + (p.index % 2 === 0 ? -7 : 7);
-    const tz = Math.max(-16, Math.min(16, ball.z + (p.index % 2 === 0 ? 9 : -9)));
+    // Hold the formation shape and drift only part-way toward the ball.
+    // (The old target — a fixed offset from the ball for every supporter —
+    // pulled all nine of them into one clump around the ball in 11v11.)
+    const spot = FORMATION[p.index];
+    const anchorX = -TEAMS[p.team].attackDir * (PITCH.length / 2)
+      + TEAMS[p.team].attackDir * spot.x;
+    const tx = anchorX + (ball.x - anchorX) * 0.35;
+    const tz = spot.z + (ball.z - spot.z) * 0.35;
     moveToward(p, tx, tz, dt, false);
   }
 }

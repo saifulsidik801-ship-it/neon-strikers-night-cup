@@ -38,6 +38,8 @@ export function createPlayers(scene, textures) {
         stamina: def.stamina,
         hasBall: false,
         tackleCooldown: 0,
+        bobPhase: Math.random() * 6.28, // run-cycle phase, random per player
+        animT: Math.random() * 6.28, // idle-breath clock, random per player
         state: 'idle',
         stateTime: 0,
         targetX: 0,
@@ -94,14 +96,28 @@ export function resetFormation(players, homeKicksOff) {
   }
 }
 
-export function updatePlayerVisual(p, controlled) {
-  p.sprite.position.set(p.x, 1.4, p.z);
-  p.label.position.set(p.x, 3.15, p.z);
+export function updatePlayerVisual(p, controlled, dt) {
+  // Run cycle: the sprite bobs and sways with its stride, so a sprinting
+  // player reads as running instead of gliding cardboard. Speed comes from
+  // frame displacement; the phase is random per player so the team never
+  // bobs in sync like a marching band. Idle players only breathe.
+  if (p.px === undefined) { p.px = p.x; p.pz = p.z; }
+  const dx = p.x - p.px;
+  const dz = p.z - p.pz;
+  p.px = p.x;
+  p.pz = p.z;
+  const speed = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
+  const run = Math.min(1, speed / 9); // 0 idle, 1 full sprint
+  p.bobPhase = (p.bobPhase || 0) + dt * (2 + speed * 1.4);
+  p.animT = (p.animT || 0) + dt;
+  const bob = Math.abs(Math.sin(p.bobPhase)) * 0.14 * run + Math.sin(p.animT * 1.6) * 0.012;
+  const sway = Math.sin(p.bobPhase) * 0.06 * run;
+  p.sprite.position.set(p.x, 1.4 + bob, p.z);
+  p.sprite.material.rotation = sway;
+  p.sprite.scale.set(1.4, 2.8 * (1 + Math.sin(p.bobPhase * 2) * 0.015 * run), 1);
+  p.label.position.set(p.x, 3.15 + bob, p.z);
   p.ring.position.set(p.x, 0.03, p.z);
   p.ring.material.opacity = controlled ? 0.9 : 0;
-  // Face the run direction; sprites always face the camera, so the ring and
-  // label carry the direction read instead of a fake turn.
-  p.sprite.material.rotation = 0;
 }
 
 // Move a player toward (tx, tz) at a speed that stamina shapes. Returns the
