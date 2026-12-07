@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Strikers — Night Cup Final</title>
+<style>
+  html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; background: #05070d; font-family: "Segoe UI", Arial, sans-serif; }
+  #app { position: fixed; inset: 0; }
+  #gl { width: 100%; height: 100%; display: block; }
+  .hud { position: absolute; left: 0; right: 0; color: #fff; pointer-events: none; user-select: none; }
+  #topbar { top: 0; display: flex; flex-direction: column; align-items: center; padding-top: 8px; }
+  #scoreboard { display: flex; align-items: center; gap: 14px; background: rgba(4, 10, 24, 0.82); border: 1px solid rgba(255,255,255,0.22); border-radius: 10px; padding: 6px 16px; box-shadow: 0 4px 18px rgba(0,0,0,0.55); }
+  .team { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.06em; font-size: 17px; }
+  .dot { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; }
+  .dot.home { background: #e11d2e; } .dot.away { background: #1f6feb; }
+  #score { font-size: 26px; font-weight: 900; min-width: 76px; text-align: center; }
+  #clockbox { text-align: center; line-height: 1.05; }
+  #clock { font-size: 19px; font-weight: 900; }
+  #half { font-size: 11px; color: #ffd166; letter-spacing: 0.12em; font-weight: 700; }
+  #statstrip { display: flex; gap: 10px; margin-top: 6px; font-size: 12px; font-weight: 700; }
+  .chip { background: rgba(4, 10, 24, 0.78); border: 1px solid rgba(255,255,255,0.18); border-radius: 999px; padding: 3px 10px; }
+  .chip b { color: #ffd166; }
+  #bottombar { bottom: 0; display: flex; flex-direction: column; align-items: center; padding-bottom: 8px; gap: 6px; }
+  #stamrow { display: flex; align-items: center; gap: 10px; background: rgba(4, 10, 24, 0.78); border: 1px solid rgba(255,255,255,0.18); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 700; }
+  #stambar { width: 150px; height: 10px; background: #222; border-radius: 999px; overflow: hidden; }
+  #stamfill { height: 100%; width: 100%; background: linear-gradient(90deg, #37e08b, #ffd166); }
+  #controls { font-size: 12px; background: rgba(4, 10, 24, 0.78); border: 1px solid rgba(255,255,255,0.18); border-radius: 999px; padding: 4px 12px; }
+  #depthstrip { font-size: 11px; letter-spacing: 0.08em; color: #cfe3ff; background: rgba(4, 10, 24, 0.66); border-radius: 6px; padding: 3px 10px; }
+  #minimap { position: absolute; right: 12px; top: 64px; border: 1px solid rgba(255,255,255,0.35); border-radius: 6px; background: rgba(4, 10, 24, 0.7); }
+  #banner { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; display: none; }
+  #banner .big { font-size: 64px; font-weight: 900; color: #ffd166; text-shadow: 0 4px 0 #a33, 0 8px 24px rgba(0,0,0,0.8); letter-spacing: 0.04em; }
+  #banner .sub { font-size: 20px; font-weight: 800; color: #fff; text-shadow: 0 2px 10px rgba(0,0,0,0.9); }
+  #overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2, 5, 12, 0.55); pointer-events: auto; }
+  #overlay .card { background: rgba(4, 10, 24, 0.92); border: 1px solid rgba(255,255,255,0.25); border-radius: 14px; padding: 26px 34px; text-align: center; max-width: 620px; box-shadow: 0 10px 40px rgba(0,0,0,0.7); }
+  #overlay h1 { margin: 0 0 4px; font-size: 34px; letter-spacing: 0.04em; }
+  #overlay h1 .neon { color: #ffd166; }
+  #overlay p { margin: 6px 0; font-size: 14px; color: #dbe7ff; line-height: 1.5; }
+  #overlay .cta { margin-top: 12px; font-weight: 900; color: #ffd166; letter-spacing: 0.1em; }
+  #overlay .teams { display: flex; justify-content: center; gap: 26px; margin: 12px 0 4px; font-size: 13px; font-weight: 700; }
+  #overlay button { pointer-events: auto; margin-top: 14px; background: #ffd166; color: #111; border: 0; border-radius: 999px; padding: 10px 22px; font-size: 15px; font-weight: 900; cursor: pointer; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<div id="app">
+  <canvas id="gl"></canvas>
+  <div class="hud" id="topbar">
+    <div id="scoreboard">
+      <div class="team"><span class="dot home"></span>MERAH FC</div>
+      <div id="score">0 - 0</div>
+      <div class="team">BIRU UTD<span class="dot away"></span></div>
+      <div id="clockbox"><div id="clock">00:00</div><div id="half">BABAK 1</div></div>
+    </div>
+    <div id="statstrip">
+      <span class="chip">Penguasaan <b id="poss">50% - 50%</b></span>
+      <span class="chip">Tembakan <b id="shots">0 - 0</b></span>
+      <span class="chip">Pelanggaran <b id="fouls">0 - 0</b></span>
+      <span class="chip" id="weather">HUJAN RINGAN • LAPANGAN LICIN</span>
+    </div>
+  </div>
+  <canvas id="minimap" width="180" height="116"></canvas>
+  <div id="banner"><div class="big" id="bannerBig">GOOOL!</div><div class="sub" id="bannerSub"></div></div>
+  <div id="overlay">
+    <div class="card">
+      <h1>NEON STRIKERS <span class="neon">— NIGHT CUP FINAL</span></h1>
+      <p>Final piala malam hari di bawah lampu sorot dan hujan rintik. Lima lawan lima, dua babak 90 detik, stamina yang menentukan, dan satu piala.</p>
+      <div class="teams">
+        <span><span class="dot home"></span> MERAH FC — Raka 9, Bimo 7, Sakti 8, Dedi 4, Agus 1</span>
+        <span>BIRU UTD — Fajar 10, Rian 11, Yoga 6, Eko 5, Budi 1 <span class="dot away"></span></span>
+      </div>
+      <p><b>WASD / Panah</b> bergerak &nbsp;•&nbsp; <b>Spasi</b> operan &nbsp;•&nbsp; <b>X</b> tembak &nbsp;•&nbsp; <b>Shift</b> sprint (stamina) &nbsp;•&nbsp; <b>P</b> jeda &nbsp;•&nbsp; <b>R</b> ulang</p>
+      <div class="cta">TEKAN SPASI UNTUK KICK-OFF</div>
+      <button id="startBtn" type="button">MULAI PERTANDINGAN</button>
+    </div>
+  </div>
+  <div class="hud" id="bottombar">
+    <div id="stamrow"><span id="ctrlName">RAKA 9</span><div id="stambar"><div id="stamfill"></div></div><span>STAMINA</span></div>
+    <div id="controls">WASD gerak • Spasi oper • X tembak • Shift sprint • P jeda • R ulang • M suara</div>
+    <div id="depthstrip">NIGHT CUP FINAL • 5v5 • 10 PEMAIN BERNAMA • 2 BABAK x 90 DETIK • HUJAN • GOLDEN MOMENTUM</div>
+  </div>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
