@@ -9,7 +9,7 @@ const STATES = ['chase', 'contain', 'support', 'press', 'shoot', 'dribble', 'rec
 
 // A legal move with its telegraph, active window and recovery (moves as data).
 const MOVES = {
-  shoot: { windup: 0.35, cooldown: 1.2, range: 24 },
+  shoot: { windup: 0.5, cooldown: 1.2, range: 22 },
   pass: { windup: 0.12, cooldown: 0.7, range: 30 },
   tackle: { windup: 0.18, cooldown: 1.0, range: 1.6 },
 };

@@ -148,7 +148,7 @@ function doPass(from) {
 function doShoot(shooter, target) {
   if (!shooter || ball.owner !== shooter) return;
   const gx = attackGoalX(shooter.team);
-  const tz = target ? target.z : (shooter.z > 0 ? -3.4 : 3.4);
+  const tz = target ? target.z : (Math.random() - 0.5) * 9; // AI aim: somewhere across the mouth, not always the same corner
   const power = 24 + shooter.def.shot * 0.7 + (shooter.stamina > 50 ? 2 : -2);
   shooter.hasBall = false;
   kickBall(ball, shooter.x, shooter.z, gx, tz, power, 2.5 + Math.random() * 2);
@@ -214,6 +214,46 @@ const aiCtx = {
   },
 };
 
+function trySaves() {
+  // A fast ball can be stopped: the keeper smothers or parries shots on his
+  // goal, and an outfield player in the way blocks one. Without this, every
+  // shot is unblockable — the claim rule only takes slow balls, so a 30 u/s
+  // shot flew straight past the keeper (proven 0-13 in the first full match).
+  if (ball.owner) return;
+  const speed = Math.hypot(ball.vx, ball.vz);
+  if (speed < 10) return; // slow balls are claimed by tryClaim instead
+  const ownBall = ball.lastTouch ? ball.lastTouch.team : null;
+  for (const p of players) {
+    const d = Math.hypot(p.x - ball.x, p.z - ball.z);
+    if (p.def.role === 'GK') {
+      const ogx = -attackGoalX(p.team); // the goal this keeper defends
+      const threatening = Math.sign(ball.vx) === Math.sign(ogx - ball.x)
+        && Math.abs(ball.x - ogx) < 22;
+      if (!threatening || d > 2.2) continue;
+      if (ownBall === p.team) {
+        aiCtx.claimBall(p); // a back-pass: the keeper smothers it
+      } else if (Math.random() < 0.55) {
+        aiCtx.claimBall(p);
+        audio.pass();
+        vfx.kickDust(p.x, p.z);
+      } else {
+        ball.vx = -ball.vx * 0.35 + (Math.random() - 0.5) * 6;
+        ball.vz = (Math.random() - 0.5) * 10;
+        ball.vy = 3;
+        audio.kick();
+      }
+      return;
+    }
+    if (ownBall === p.team) continue; // never block your own team's ball
+    if (d < 1.2) {
+      ball.vx = -ball.vx * 0.4;
+      ball.vz = -ball.vz * 0.4 + (Math.random() - 0.5) * 6;
+      ball.vy = 2;
+      return;
+    }
+  }
+}
+
 function onGoal(ballX) {
   if (s.phase !== 'play') return;
   const side = Math.sign(ballX);
@@ -224,7 +264,13 @@ function onGoal(ballX) {
   s.scorers.push({ name: scorer.def.name, number: scorer.def.number, team: scorerTeam, minute });
   s.lastGoalAt = performance.now();
   s.phase = 'goal';
-  s.phaseTimer = 2.8;
+  s.phaseTimer = 4.5; // long enough to see the banner and capture it
+  // The ball dies in the net: without this it flies 30+ units past the goal
+  // during the celebration (proven: ball at x=-60 after a goal).
+  ball.vx = 0; ball.vz = 0; ball.vy = 0;
+  ball.x = side * (PITCH.length / 2 + 1.2);
+  ball.z = Math.max(-4, Math.min(4, ball.z));
+  ball.y = 0.38;
   const kit = scorerTeam === 'home' ? 0xe11d2e : 0x1f6feb;
   vfx.goalBurst(ball.x, ball.z, kit);
   vfx.crowdWave(world.stands);
@@ -366,7 +412,8 @@ function step(dt) {
     updateAi(p, aiCtx, dt);
   }
 
-  // Ball: physics, claims, goals, out of bounds.
+  // Ball: physics, saves, claims, goals, out of bounds.
+  trySaves();
   const result = updateBall(ball, dt, onGoal);
   if (result === 'out') {
     const lastTeam = ball.lastTouch ? ball.lastTouch.team : 'home';

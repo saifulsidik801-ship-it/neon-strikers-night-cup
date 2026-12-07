@@ -28,7 +28,7 @@ export function botTick(bot, game, input, dt) {
     // With the ball: dribble at the goal, shoot in range, pass when pressed.
     const pressers = game.players.filter((q) => q.team !== 'home'
       && Math.hypot(q.x - me.x, q.z - me.z) < 5);
-    if (goalD < 21 && Math.abs(me.z) < 13) {
+    if (goalD < 23 && Math.abs(me.z) < 13) {
       // Aim at the far corner, low and hard.
       const cornerZ = me.z > 0 ? -3.4 : 3.4;
       action = { shootAt: { x: gx, z: cornerZ } };
