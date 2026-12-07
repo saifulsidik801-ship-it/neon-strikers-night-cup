@@ -46,6 +46,7 @@ const vfx = createVfx(scene);
 const audio = createAudio();
 const hud = createHud();
 const cam = createCamera(renderer);
+if (params.get('cam') === 'wide') cam.setWide(true);
 const input = createInput();
 const bot = createBot();
 const ai = createAi();
@@ -214,25 +215,51 @@ const aiCtx = {
   },
 };
 
-function trySaves() {
+function distToSegment(px, pz, ax, az, bx, bz) {
+  // Distance from a point to the ball's step, so a fast ball cannot tunnel
+  // through a keeper's reach between two frames (proven: 51 goals from 63
+  // shots, because a 30 u/s ball jumps ~3 units per slow frame).
+  const dx = bx - ax, dz = bz - az;
+  const len2 = dx * dx + dz * dz;
+  let t = len2 === 0 ? 0 : ((px - ax) * dx + (pz - az) * dz) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+}
+
+function trySaves(dt) {
   // A fast ball can be stopped: the keeper smothers or parries shots on his
   // goal, and an outfield player in the way blocks one. Without this, every
   // shot is unblockable — the claim rule only takes slow balls, so a 30 u/s
   // shot flew straight past the keeper (proven 0-13 in the first full match).
+  // The check uses the ball's NEXT step (this frame's velocity), so the save
+  // happens before the ball crosses the line, not a frame after.
   if (ball.owner) return;
   const speed = Math.hypot(ball.vx, ball.vz);
   if (speed < 10) return; // slow balls are claimed by tryClaim instead
   const ownBall = ball.lastTouch ? ball.lastTouch.team : null;
+  const nx = ball.x + ball.vx * dt, nz = ball.z + ball.vz * dt;
   for (const p of players) {
-    const d = Math.hypot(p.x - ball.x, p.z - ball.z);
     if (p.def.role === 'GK') {
+      // The keeper saves only a shot that crosses his line within his reach,
+      // and only when the ball is actually at him. Judging the crossing
+      // point (not the ball's current path) is what lets a placed corner
+      // beat him: he tracks the ball, not the shot. (The path check let him
+      // smother everything — proven: 29 shots, 0 goals — because he rushes
+      // to the ball and sits on its path.)
       const ogx = -attackGoalX(p.team); // the goal this keeper defends
-      const threatening = Math.sign(ball.vx) === Math.sign(ogx - ball.x)
-        && Math.abs(ball.x - ogx) < 22;
-      if (!threatening || d > 2.2) continue;
+      if (ball.vx === 0 || Math.sign(ball.vx) !== Math.sign(ogx - ball.x)) continue;
+      const d = Math.hypot(p.x - ball.x, p.z - ball.z);
       if (ownBall === p.team) {
-        aiCtx.claimBall(p); // a back-pass: the keeper smothers it
-      } else if (Math.random() < 0.55) {
+        if (d < 2.5) { aiCtx.claimBall(p); return; } // smother a back-pass
+        continue;
+      }
+      if (d > 3) continue; // not at him yet; he gets his chance as it arrives
+      const t = (ogx - ball.x) / ball.vx; // time until the ball reaches the line
+      if (t < 0) continue;
+      const crossZ = ball.z + ball.vz * t;
+      if (Math.abs(crossZ) >= PITCH.goalWidth / 2) continue; // going wide anyway
+      if (Math.abs(p.z - crossZ) > 1.5) continue; // placed beyond his reach
+      if (Math.random() < 0.5) {
         aiCtx.claimBall(p);
         audio.pass();
         vfx.kickDust(p.x, p.z);
@@ -244,8 +271,11 @@ function trySaves() {
       }
       return;
     }
+    // Outfield block: a defender in the ball's next step gets a foot to it,
+    // but only sometimes — a crowd in front of goal cannot stop every shot.
     if (ownBall === p.team) continue; // never block your own team's ball
-    if (d < 1.2) {
+    const d = distToSegment(p.x, p.z, ball.x, ball.z, nx, nz);
+    if (d < 1.0 && Math.random() < 0.4) {
       ball.vx = -ball.vx * 0.4;
       ball.vz = -ball.vz * 0.4 + (Math.random() - 0.5) * 6;
       ball.vy = 2;
@@ -356,7 +386,7 @@ function step(dt) {
     const winner = s.homeScore === s.awayScore ? 'IMBANG'
       : (s.homeScore > s.awayScore ? 'MERAH FC MENANG' : 'BIRU UTD MENANG');
     const scorersHtml = s.scorers.length
-      ? s.scorers.map((g) => `<p>⚽ ${g.minute}' — ${g.name} ${g.number} (${TEAMS[g.team].name})</p>`).join('')
+      ? `<div class="scorers">${s.scorers.map((g) => `<p>⚽ ${g.minute}' — ${g.name} ${g.number} (${TEAMS[g.team].name})</p>`).join('')}</div>`
       : '<p>Tanpa gol — pertahanan kedua tim terlalu rapat.</p>';
     hud.setOverlay(`
       <h1>FULL TIME — <span class="neon">${s.homeScore} : ${s.awayScore}</span></h1>
@@ -413,7 +443,7 @@ function step(dt) {
   }
 
   // Ball: physics, saves, claims, goals, out of bounds.
-  trySaves();
+  trySaves(dt);
   const result = updateBall(ball, dt, onGoal);
   if (result === 'out') {
     const lastTeam = ball.lastTouch ? ball.lastTouch.team : 'home';
@@ -464,4 +494,4 @@ if (AUTOSTART || BOT_MODE) startMatch();
 requestAnimationFrame(loop);
 
 // For the screenshot driver and debugging: live state, no staged presets.
-window.__game = { state: s, players, ball, start: startMatch, version: 1 };
+window.__game = { state: s, players, ball, start: startMatch, attackGoalX, version: 1 };

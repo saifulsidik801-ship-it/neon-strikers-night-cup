@@ -83,14 +83,21 @@ function updateCarrier(p, ctx, dt, gx) {
   const pressers = ctx.players.filter((q) => q.team !== p.team
     && Math.hypot(q.x - p.x, q.z - p.z) < 5);
   // Shoot: in range, roughly in front of goal, after a short windup telegraph.
-  if (goalD < MOVES.shoot.range && Math.abs(p.z) < 13 && p.stateTime > MOVES.shoot.windup) {
-    if (p.state !== 'shoot') { setState(p, 'shoot'); p.stateTime = 0; return; }
+  // The windup is sticky: once the carrier plants for a shot, he holds the
+  // telegraph until it completes. (The old code reset the timer on entering
+  // 'shoot', then fell through to dribble the next frame and reset it again,
+  // so no AI carrier ever shot — proven by two straight 0-0, 0-shot matches.)
+  if (p.state === 'shoot') {
     if (p.stateTime > MOVES.shoot.windup) {
       ctx.shoot(p, gx);
       setState(p, 'recover');
       p.stateTime = 0;
-      return;
     }
+    return;
+  }
+  if (goalD < MOVES.shoot.range && Math.abs(p.z) < 13 && p.stateTime > 0.2) {
+    setState(p, 'shoot');
+    return;
   }
   // Pass: pressed, or a mate is clearly open ahead.
   if (pressers.length > 0 || (goalD > 26 && p.stateTime > 2.5)) {
@@ -135,7 +142,14 @@ function updateGoalkeeper(p, ctx, dt, ogx) {
   const danger = Math.abs(ball.x - ogx) < 14 && Math.abs(ball.z) < 12;
   if (danger && ball.vx !== 0 && Math.sign(ball.vx) === Math.sign(ogx - ball.x)) {
     setState(p, 'rush');
-    moveToward(p, ball.x, ball.z, dt, true);
+    // Come off the line to cut the angle, but never more than 5 units out:
+    // a keeper who charges to the ball covers the whole mouth (proven: 48
+    // shots, 0 goals — the rush let him smother everything).
+    const rx = ogx + Math.sign(ball.x - ogx) * Math.min(5, Math.abs(ball.x - ogx));
+    // Track only 60% of the ball's lateral position: a keeper who mirrors
+    // the ball's z exactly covers the whole mouth (proven: 63 shots, 1 goal).
+    // At 60% the far corner beats him and the middle is his.
+    moveToward(p, rx, ball.z * 0.6, dt, false);
   } else {
     setState(p, 'line');
     // Shuffle along the line, tracking the ball's angle.

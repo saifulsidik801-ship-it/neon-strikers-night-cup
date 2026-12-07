@@ -8,9 +8,31 @@ export function createCamera(renderer) {
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 400);
   const target = new THREE.Vector3(0, 0, 0); // smoothed look-at point
   const pos = new THREE.Vector3(0, 17, 22); // smoothed camera position
+  let wide = false;
   return {
     camera,
+    // Broadcast establishing shot: the whole pitch, both goals, all 10
+    // players in frame (?cam=wide). The game still plays live underneath;
+    // only the camera is wide, so a cover shot shows the full match.
+    setWide(w) {
+      wide = !!w;
+      if (wide) { target.set(0, 0, 0); pos.set(0, 34, 40); }
+    },
     update(ball, controlled, dt, shakeOffset, ballSpeed) {
+      const w = renderer.domElement.clientWidth || 1280;
+      const h = renderer.domElement.clientHeight || 720;
+      if (camera.aspect !== w / h) {
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+      }
+      if (wide) {
+        pos.x += (0 - pos.x) * Math.min(1, dt * 2);
+        pos.y += (34 - pos.y) * Math.min(1, dt * 2);
+        pos.z += (40 - pos.z) * Math.min(1, dt * 2);
+        camera.position.set(pos.x, pos.y, pos.z);
+        camera.lookAt(0, 0, 0);
+        return;
+      }
       // Frame the ball first, the controlled player second.
       const fx = ball.x * 0.72 + (controlled ? controlled.x * 0.28 : 0);
       const fz = ball.z * 0.6 + (controlled ? controlled.z * 0.4 : 0);
@@ -28,12 +50,6 @@ export function createCamera(renderer) {
       pos.z += (pz - pos.z) * Math.min(1, dt * 2.6);
       camera.position.set(pos.x + shakeOffset.x, pos.y + shakeOffset.y, pos.z);
       camera.lookAt(target.x, 0.5, target.z);
-      const w = renderer.domElement.clientWidth || 1280;
-      const h = renderer.domElement.clientHeight || 720;
-      if (camera.aspect !== w / h) {
-        camera.aspect = w / h;
-        camera.updateProjectionMatrix();
-      }
     },
     reset() {
       target.set(0, 0, 0);

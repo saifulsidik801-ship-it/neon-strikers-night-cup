@@ -25,9 +25,12 @@ export function botTick(bot, game, input, dt) {
   let action = null;
 
   if (ball.owner === me) {
-    // With the ball: dribble at the goal, shoot in range, pass when pressed.
+    // With the ball: dribble at the goal, shoot in range, pass only when a
+    // defender is right on top of us. (Passing at the first presser, 5 units
+    // out, meant the bot never carried the ball into range — proven: home
+    // 0 shots in a full match while the away AI shot 62 times.)
     const pressers = game.players.filter((q) => q.team !== 'home'
-      && Math.hypot(q.x - me.x, q.z - me.z) < 5);
+      && Math.hypot(q.x - me.x, q.z - me.z) < 3.0);
     if (goalD < 23 && Math.abs(me.z) < 13) {
       // Aim at the far corner, low and hard.
       const cornerZ = me.z > 0 ? -3.4 : 3.4;
@@ -36,7 +39,7 @@ export function botTick(bot, game, input, dt) {
       action = 'pass';
     } else {
       move.x = Math.sign(gx - me.x);
-      move.y = (0 - me.z) * 0.12 + (me.index % 2 === 0 ? -0.15 : 0.15);
+      move.y = (0 - me.z) * 0.12 + (me.index % 2 === 0 ? -0.8 : 0.8);
       move.sprint = me.stamina > 55 && goalD > 16;
     }
   } else if (ball.owner && ball.owner.team === 'home') {

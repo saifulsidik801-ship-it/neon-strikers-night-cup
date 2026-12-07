@@ -78,7 +78,7 @@ export function updateBall(ball, dt, onGoal) {
   }
   // Goal: the whole ball over the line, inside the posts, under the bar.
   if (Math.abs(ball.x) > gx + 0.6 && Math.abs(ball.z) < hw && ball.y < PITCH.goalHeight) {
-    onGoal(ball.x > 0 ? 'home' : 'away');
+    onGoal(ball.x); // the ball's x: onGoal derives the side and scorer from it
     return 'goal';
   }
   ball.mesh.position.set(ball.x, ball.y, ball.z);
